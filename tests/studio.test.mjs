@@ -1,15 +1,15 @@
-import test from'node:test';import assert from'node:assert/strict';import{flowers,variants,vases,flowerSVG}from'../flowers.js';import{createState,addFlower,editFlower,removeFlower,reorderFlower,randomBouquet,History,validState,clone}from'../model.js';import{bouquetSVG,vaseArt}from'../art.js';import{facts}from'../facts.js';import{readFileSync,existsSync}from'node:fs';
-test('collection has 20 flower types, 100+ flower color variations, greenery, eight vases',()=>{assert.equal(flowers.filter(f=>f.category!=='greenery').length,20);assert.ok(variants.filter(f=>f.category!=='greenery').length>=100);assert.equal(vases.length,8);assert.equal(flowers.filter(f=>f.category==='greenery').length,3)});
-test('every selectable flower has a local original SVG and botanical reference',()=>{for(const f of flowers){assert.ok(facts[f.id]);assert.ok(facts[f.id].sources.length);for(const c of f.colors){assert.ok(existsSync(`assets/flowers/${f.id}-${c}.svg`));assert.match(flowerSVG(f.id,c),/^<svg/);}}});
-test('adding multiple flowers produces unique instances and preserves prior state',()=>{const s=createState(),a=addFlower(s,'rose','blush',()=>.5),b=addFlower(a,'rose','blush',()=>.5);assert.equal(s.items.length,0);assert.equal(b.items.length,2);assert.notEqual(b.items[0].uid,b.items[1].uid)});
-test('unknown species and unavailable colors are rejected',()=>{assert.throws(()=>addFlower(createState(),'fake','pink'));assert.throws(()=>addFlower(createState(),'calla-lily','blue'))});
-test('drag, rotate and resize edit only selected item and stay within canvas',()=>{let s=addFlower(createState(),'rose','blush');s=addFlower(s,'tulip','yellow');const original=clone(s.items[1]);const n=editFlower(s,s.items[0].uid,{x:9999,y:-99,rotation:300,scale:6});assert.deepEqual(n.items[1],original);assert.equal(n.items[0].x,790);assert.equal(n.items[0].y,115);assert.equal(n.items[0].rotation,180);assert.equal(n.items[0].scale,1.8)});
-test('layer controls reorder one step without losing items',()=>{let s=addFlower(createState(),'rose','blush');s=addFlower(s,'tulip','yellow');const id=s.items[0].uid;let n=reorderFlower(s,id,1);assert.equal(n.items[1].uid,id);n=reorderFlower(n,id,-1);assert.equal(n.items[0].uid,id)});
-test('remove affects selected item only',()=>{let s=addFlower(createState(),'rose','blush');s=addFlower(s,'peony','pink');assert.equal(removeFlower(s,s.items[0].uid).items.length,1);assert.equal(s.items.length,2)});
-test('undo redo restores positions, vases and removals',()=>{const h=new History(createState());h.commit(addFlower(h.state,'rose','blush'));const id=h.state.items[0].uid;h.commit(editFlower(h.state,id,{x:600}));h.commit({...clone(h.state),vase:'blue'});assert.ok(h.undo());assert.equal(h.state.vase,'glass');assert.ok(h.undo());assert.notEqual(h.state.items[0].x,600);assert.ok(h.redo());assert.equal(h.state.items[0].x,600)});
-test('new action after undo clears redo and no-op does not add history',()=>{const h=new History(createState());assert.equal(h.commit(clone(h.state)),false);h.commit(addFlower(h.state,'rose','blush'));h.undo();h.commit(addFlower(h.state,'tulip','yellow'));assert.equal(h.future.length,0)});
-test('random arrangements are valid, layered, bounded and contain greenery',()=>{for(let i=0;i<15;i++){const s=randomBouquet();assert.ok(validState(s));assert.equal(s.items.length,16);assert.ok(s.items.some(x=>x.type==='eucalyptus'));assert.ok(s.items.every(x=>x.x>=110&&x.x<=790&&x.y>=115&&x.y<=650))}});
-test('export SVG is standalone, escaped and has no editor controls or remote assets',()=>{const s=randomBouquet(()=>.2);s.name='<script>alert("x")</script>';const svg=bouquetSVG(s);assert.match(svg,/width="1800" height="1700"/);assert.ok(!svg.includes('<script>'));assert.ok(svg.includes('&lt;script&gt;'));assert.ok(!svg.includes('selection-ring'));assert.ok(!svg.includes('<image'));assert.ok(!svg.includes('https://'))});
-test('all vases have back and front geometry for correct stem masking',()=>{for(const v of vases){assert.match(vaseArt(v.id,'back'),/<ellipse/);assert.match(vaseArt(v.id,'front'),/<path/);const s={...createState(),vase:v.id};assert.ok(validState(s))}});
-test('plant notes cite actual botanical sources and omit unverified symbolism',()=>{for(const f of Object.values(facts)){assert.ok(f.scientificName);assert.ok(f.sources.every(s=>s.url.startsWith('https://www.rhs.org.uk/')));assert.equal(f.symbolism,null)}});
-test('page uses relative modules and assets, with no paid or remote services',()=>{const page=readFileSync('index.html','utf8');assert.match(page,/src="\.\/app.js"/);assert.match(page,/href="\.\/style.css"/);assert.ok(!page.includes('fonts.googleapis.com'));assert.ok(!page.includes('analytics'));assert.ok(!readFileSync('app.js','utf8').includes('fetch('))});
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+const html = readFileSync('index.html', 'utf8');
+test('includes the educational disclaimer at the start of the body', () => {
+  assert.match(html, /<body><div class="disclaimer">This website was created for educational purposes only and does not represent or reflect the official website of the business\.<\/div>/);
+});
+test('navigation destinations exist', () => {
+  for (const id of ['home', 'menu', 'builder', 'visit']) assert.match(html, new RegExp(`id="${id}"`));
+});
+test('drink builder has all customization inputs and summary outputs', () => {
+  for (const name of ['flavor', 'base', 'sweetness', 'ice', 'toppings']) assert.match(html, new RegExp(`name="${name}"`));
+  for (const id of ['drink-name', 'summary-sweetness', 'summary-ice', 'summary-toppings']) assert.match(html, new RegExp(`id="${id}"`));
+});
+test('local image exists', () => assert.ok(existsSync('assets/drinks.jpg')));
